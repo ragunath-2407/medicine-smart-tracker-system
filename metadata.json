@@ -1,0 +1,6 @@
+{
+  "name": "MediTrack",
+  "description": "Intelligent Medicine Reminder and Dispensing System — full-stack ESP32 IoT control, schedule synchronization, RFID verification, and real-time hardware monitoring platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

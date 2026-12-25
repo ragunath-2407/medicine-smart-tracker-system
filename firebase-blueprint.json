@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized MediTrack administrator record granting access to schedule edits, RFID management, and device settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "DeviceConfig": {
+      "title": "DeviceConfig",
+      "description": "Hardware device metadata and configurable behavior settings for an ESP32 dispenser unit.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "timezone": { "type": "string", "enum": ["Asia/Kolkata"] },
+        "irActivePolarity": { "type": "string", "enum": ["LOW", "HIGH"] },
+        "accessWindowMinutes": { "type": "number" },
+        "buzzerEnabled": { "type": "boolean" },
+        "ledEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["deviceId", "name", "timezone", "irActivePolarity", "accessWindowMinutes", "buzzerEnabled", "ledEnabled", "updatedAt", "updatedByUid"]
+    },
+    "ReminderSchedule": {
+      "title": "ReminderSchedule",
+      "description": "Configured medicine reminder times separated from DS3231 RTC clock time, with versioned ESP32 acknowledgement tracking.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "morningHour": { "type": "number" },
+        "morningMinute": { "type": "number" },
+        "morningEnabled": { "type": "boolean" },
+        "afternoonHour": { "type": "number" },
+        "afternoonMinute": { "type": "number" },
+        "afternoonEnabled": { "type": "boolean" },
+        "nightHour": { "type": "number" },
+        "nightMinute": { "type": "number" },
+        "nightEnabled": { "type": "boolean" },
+        "reminderEnabled": { "type": "boolean" },
+        "accessWindowMinutes": { "type": "number" },
+        "scheduleVersion": { "type": "number" },
+        "acknowledgedVersion": { "type": "number" },
+        "syncStatus": { "type": "string", "enum": ["SYNC_PENDING", "SYNC_SUCCESS", "SYNC_ERROR"] },
+        "lastAcknowledgedAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": [
+        "deviceId",
+        "morningHour",
+        "morningMinute",
+        "morningEnabled",
+        "afternoonHour",
+        "afternoonMinute",
+        "afternoonEnabled",
+        "nightHour",
+        "nightMinute",
+        "nightEnabled",
+        "reminderEnabled",
+        "accessWindowMinutes",
+        "scheduleVersion",
+        "acknowledgedVersion",
+        "syncStatus",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "DeviceTelemetry": {
+      "title": "DeviceTelemetry",
+      "description": "Confirmed ESP32 hardware telemetry state reported by the device (heartbeat, RTC, Wi-Fi, RFID, servo, IR, buzzer, LED, button).",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "online": { "type": "boolean" },
+        "rtcDate": { "type": "string", "maxLength": 32 },
+        "rtcTime": { "type": "string", "maxLength": 32 },
+        "wifiStatus": { "type": "string", "enum": ["CONNECTED", "DISCONNECTED", "UNKNOWN"] },
+        "wifiRssi": { "type": "number" },
+        "rfidStatus": { "type": "string", "enum": ["READY", "ERROR", "UNKNOWN"] },
+        "lastScannedUid": { "type": "string", "maxLength": 32 },
+        "lastScanResult": { "type": "string", "maxLength": 64 },
+        "lastScanTime": { "type": "string", "maxLength": 64 },
+        "servoCommandStatus": { "type": "string", "enum": ["IDLE", "OPEN_CMD_SENT", "CLOSE_CMD_SENT"] },
+        "servoAngle": { "type": "number" },
+        "boxStatus": { "type": "string", "enum": ["OPEN", "CLOSED", "UNKNOWN"] },
+        "lastOpenTime": { "type": "string", "maxLength": 64 },
+        "lastCloseTime": { "type": "string", "maxLength": 64 },
+        "openMethod": { "type": "string", "enum": ["RFID", "MANUAL BUTTON", "NONE"] },
+        "irValue": { "type": "number" },
+        "irState": { "type": "string", "enum": ["DETECTED", "CLEAR", "UNKNOWN"] },
+        "buzzerStatus": { "type": "string", "enum": ["ON", "OFF", "UNKNOWN"] },
+        "lastBuzzerOn": { "type": "string", "maxLength": 64 },
+        "lastBuzzerOff": { "type": "string", "maxLength": 64 },
+        "ledStatus": { "type": "string", "enum": ["ON", "OFF", "UNKNOWN"] },
+        "lastLedOn": { "type": "string", "maxLength": 64 },
+        "lastLedOff": { "type": "string", "maxLength": 64 },
+        "lastPushButtonEvent": { "type": "string", "maxLength": 64 },
+        "lastSeen": { "type": "string", "maxLength": 64 },
+        "lastScheduleSyncVersion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceId", "online", "wifiStatus", "rfidStatus", "boxStatus", "irState", "buzzerStatus", "ledStatus", "lastScheduleSyncVersion", "updatedAt"]
+    },
+    "RfidCard": {
+      "title": "RfidCard",
+      "description": "Private RFID card mapping assigned strictly to one daily reminder window. Accessible only to verified administrators.",
+      "type": "object",
+      "properties": {
+        "cardId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[0-9A-Fa-f ]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "slot": { "type": "string", "enum": ["morning", "afternoon", "night"] },
+        "enabled": { "type": "boolean" },
+        "lastScannedTime": { "type": "string", "maxLength": 64 },
+        "lastScanResult": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["cardId", "deviceId", "uid", "label", "slot", "enabled", "updatedAt", "updatedByUid"]
+    },
+    "DeviceEvent": {
+      "title": "DeviceEvent",
+      "description": "Immutable hardware and scheduling audit event record.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventDate": { "type": "string", "maxLength": 24 },
+        "eventTime": { "type": "string", "maxLength": 24 },
+        "eventType": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "component": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "result": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "source": { "type": "string", "enum": ["RFID", "Push Button", "RTC", "Website", "ESP32"] },
+        "details": { "type": "string", "maxLength": 280 },
+        "cardUid": { "type": "string", "maxLength": 32 },
+        "scheduleVersion": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "deviceId", "eventDate", "eventTime", "eventType", "component", "result", "source", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified administrator allowlist documents keyed by Firebase Auth UID."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceConfig" },
+      "description": "Device configuration settings separate from schedule and RTC clock."
+    },
+    "/schedules/{deviceId}": {
+      "schema": { "$ref": "#/entities/ReminderSchedule" },
+      "description": "Active medicine reminder schedule and ESP32 sync acknowledgement state."
+    },
+    "/telemetry/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceTelemetry" },
+      "description": "Latest confirmed ESP32 hardware telemetry state and heartbeat timestamp."
+    },
+    "/rfid_cards/{cardId}": {
+      "schema": { "$ref": "#/entities/RfidCard" },
+      "description": "Admin-only RFID card assignments and scan metadata."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/DeviceEvent" },
+      "description": "Immutable device event audit history collection."
+    }
+  }
+}

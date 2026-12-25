@@ -1,0 +1,358 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isEmailVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email == 'ragunathmlx@gmail.com';
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        isBootstrapAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptNumberRange(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // 3. Entity Validation Blueprints (called on both create and update)
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        isOptString(data, 'displayName', 120) &&
+        data.role is string && data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDeviceConfig(data, deviceId) {
+      return data.keys().hasAll([
+          'deviceId', 'name', 'timezone', 'irActivePolarity',
+          'accessWindowMinutes', 'buzzerEnabled', 'ledEnabled',
+          'updatedAt', 'updatedByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'deviceId', 'name', 'timezone', 'irActivePolarity',
+          'accessWindowMinutes', 'buzzerEnabled', 'ledEnabled',
+          'updatedAt', 'updatedByUid'
+        ]) &&
+        data.deviceId is string && data.deviceId == deviceId && data.deviceId.size() <= 64 && isValidId(data.deviceId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.timezone is string && data.timezone == 'Asia/Kolkata' &&
+        data.irActivePolarity is string && data.irActivePolarity in ['LOW', 'HIGH'] &&
+        data.accessWindowMinutes is number && data.accessWindowMinutes >= 1 && data.accessWindowMinutes <= 60 &&
+        data.buzzerEnabled is bool &&
+        data.ledEnabled is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedByUid is string && data.updatedByUid == request.auth.uid && isValidId(data.updatedByUid);
+    }
+
+    function isValidReminderSchedule(data, deviceId) {
+      return data.keys().hasAll([
+          'deviceId',
+          'morningHour', 'morningMinute', 'morningEnabled',
+          'afternoonHour', 'afternoonMinute', 'afternoonEnabled',
+          'nightHour', 'nightMinute', 'nightEnabled',
+          'reminderEnabled', 'accessWindowMinutes',
+          'scheduleVersion', 'acknowledgedVersion', 'syncStatus',
+          'updatedAt', 'updatedByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'deviceId',
+          'morningHour', 'morningMinute', 'morningEnabled',
+          'afternoonHour', 'afternoonMinute', 'afternoonEnabled',
+          'nightHour', 'nightMinute', 'nightEnabled',
+          'reminderEnabled', 'accessWindowMinutes',
+          'scheduleVersion', 'acknowledgedVersion', 'syncStatus',
+          'lastAcknowledgedAt', 'updatedAt', 'updatedByUid'
+        ]) &&
+        data.deviceId is string && data.deviceId == deviceId && data.deviceId.size() <= 64 && isValidId(data.deviceId) &&
+        data.morningHour is number && data.morningHour >= 0 && data.morningHour <= 23 &&
+        data.morningMinute is number && data.morningMinute >= 0 && data.morningMinute <= 59 &&
+        data.morningEnabled is bool &&
+        data.afternoonHour is number && data.afternoonHour >= 0 && data.afternoonHour <= 23 &&
+        data.afternoonMinute is number && data.afternoonMinute >= 0 && data.afternoonMinute <= 59 &&
+        data.afternoonEnabled is bool &&
+        data.nightHour is number && data.nightHour >= 0 && data.nightHour <= 23 &&
+        data.nightMinute is number && data.nightMinute >= 0 && data.nightMinute <= 59 &&
+        data.nightEnabled is bool &&
+        data.reminderEnabled is bool &&
+        data.accessWindowMinutes is number && data.accessWindowMinutes >= 1 && data.accessWindowMinutes <= 60 &&
+        data.scheduleVersion is number && data.scheduleVersion >= 1 && data.scheduleVersion <= 1000000 &&
+        data.acknowledgedVersion is number && data.acknowledgedVersion >= 0 && data.acknowledgedVersion <= data.scheduleVersion &&
+        data.syncStatus is string && data.syncStatus in ['SYNC_PENDING', 'SYNC_SUCCESS', 'SYNC_ERROR'] &&
+        isOptString(data, 'lastAcknowledgedAt', 64) &&
+        data.updatedAt is timestamp &&
+        data.updatedByUid is string && data.updatedByUid == request.auth.uid && isValidId(data.updatedByUid);
+    }
+
+    function isValidDeviceTelemetry(data, deviceId) {
+      return data.keys().hasAll([
+          'deviceId', 'online', 'wifiStatus', 'rfidStatus',
+          'boxStatus', 'irState', 'buzzerStatus', 'ledStatus',
+          'lastScheduleSyncVersion', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'deviceId', 'online', 'rtcDate', 'rtcTime',
+          'wifiStatus', 'wifiRssi', 'rfidStatus',
+          'lastScannedUid', 'lastScanResult', 'lastScanTime',
+          'servoCommandStatus', 'servoAngle', 'boxStatus',
+          'lastOpenTime', 'lastCloseTime', 'openMethod',
+          'irValue', 'irState',
+          'buzzerStatus', 'lastBuzzerOn', 'lastBuzzerOff',
+          'ledStatus', 'lastLedOn', 'lastLedOff',
+          'lastPushButtonEvent', 'lastSeen', 'lastScheduleSyncVersion',
+          'updatedAt'
+        ]) &&
+        data.deviceId is string && data.deviceId == deviceId && data.deviceId.size() <= 64 && isValidId(data.deviceId) &&
+        data.online is bool &&
+        isOptString(data, 'rtcDate', 32) &&
+        isOptString(data, 'rtcTime', 32) &&
+        data.wifiStatus is string && data.wifiStatus in ['CONNECTED', 'DISCONNECTED', 'UNKNOWN'] &&
+        isOptNumberRange(data, 'wifiRssi', -130, 0) &&
+        data.rfidStatus is string && data.rfidStatus in ['READY', 'ERROR', 'UNKNOWN'] &&
+        isOptString(data, 'lastScannedUid', 32) &&
+        isOptString(data, 'lastScanResult', 64) &&
+        isOptString(data, 'lastScanTime', 64) &&
+        (!('servoCommandStatus' in data) || (data.servoCommandStatus is string && data.servoCommandStatus in ['IDLE', 'OPEN_CMD_SENT', 'CLOSE_CMD_SENT'])) &&
+        isOptNumberRange(data, 'servoAngle', 0, 180) &&
+        data.boxStatus is string && data.boxStatus in ['OPEN', 'CLOSED', 'UNKNOWN'] &&
+        isOptString(data, 'lastOpenTime', 64) &&
+        isOptString(data, 'lastCloseTime', 64) &&
+        (!('openMethod' in data) || (data.openMethod is string && data.openMethod in ['RFID', 'MANUAL BUTTON', 'NONE'])) &&
+        isOptNumberRange(data, 'irValue', 0, 4095) &&
+        data.irState is string && data.irState in ['DETECTED', 'CLEAR', 'UNKNOWN'] &&
+        data.buzzerStatus is string && data.buzzerStatus in ['ON', 'OFF', 'UNKNOWN'] &&
+        isOptString(data, 'lastBuzzerOn', 64) &&
+        isOptString(data, 'lastBuzzerOff', 64) &&
+        data.ledStatus is string && data.ledStatus in ['ON', 'OFF', 'UNKNOWN'] &&
+        isOptString(data, 'lastLedOn', 64) &&
+        isOptString(data, 'lastLedOff', 64) &&
+        isOptString(data, 'lastPushButtonEvent', 64) &&
+        isOptString(data, 'lastSeen', 64) &&
+        data.lastScheduleSyncVersion is number && data.lastScheduleSyncVersion >= 0 && data.lastScheduleSyncVersion <= 1000000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRfidCard(data, cardId) {
+      return data.keys().hasAll([
+          'cardId', 'deviceId', 'uid', 'label', 'slot',
+          'enabled', 'updatedAt', 'updatedByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'cardId', 'deviceId', 'uid', 'label', 'slot',
+          'enabled', 'lastScannedTime', 'lastScanResult',
+          'updatedAt', 'updatedByUid'
+        ]) &&
+        data.cardId is string && data.cardId == cardId && data.cardId.size() <= 64 && isValidId(data.cardId) &&
+        data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 64 && isValidId(data.deviceId) &&
+        data.uid is string && data.uid.size() >= 4 && data.uid.size() <= 32 && data.uid.matches('^[0-9A-Fa-f ]+$') &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 64 &&
+        data.slot is string && data.slot in ['morning', 'afternoon', 'night'] &&
+        data.enabled is bool &&
+        isOptString(data, 'lastScannedTime', 64) &&
+        isOptString(data, 'lastScanResult', 64) &&
+        data.updatedAt is timestamp &&
+        data.updatedByUid is string && data.updatedByUid == request.auth.uid && isValidId(data.updatedByUid);
+    }
+
+    function isValidDeviceEvent(data, eventId) {
+      return data.keys().hasAll([
+          'eventId', 'deviceId', 'eventDate', 'eventTime',
+          'eventType', 'component', 'result', 'source', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'deviceId', 'eventDate', 'eventTime',
+          'eventType', 'component', 'result', 'source',
+          'details', 'cardUid', 'scheduleVersion', 'createdAt'
+        ]) &&
+        data.eventId is string && data.eventId == eventId && isValidId(data.eventId) &&
+        data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 64 && isValidId(data.deviceId) &&
+        data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 24 &&
+        data.eventTime is string && data.eventTime.size() >= 1 && data.eventTime.size() <= 24 &&
+        data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 64 &&
+        data.component is string && data.component.size() >= 1 && data.component.size() <= 40 &&
+        data.result is string && data.result.size() >= 1 && data.result.size() <= 64 &&
+        data.source is string && data.source in ['RFID', 'Push Button', 'RTC', 'Website', 'ESP32'] &&
+        isOptString(data, 'details', 280) &&
+        isOptString(data, 'cardUid', 32) &&
+        isOptNumberRange(data, 'scheduleVersion', 0, 1000000) &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Connection sentinel (read-only)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Administrators allowlist (strictly private, no self-elevation)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isEmailVerified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin() && resource.data.role == 'admin';
+      allow create: if isValidId(uid) &&
+        isValidAdminUser(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || (isBootstrapAdmin() && request.auth.uid == uid && incoming().email == request.auth.token.email));
+      allow update: if isValidId(uid) &&
+        isAdmin() &&
+        isValidAdminUser(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role']);
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // Collection 1: devices (Configuration isolated from RTC clock and schedule)
+    match /devices/{deviceId} {
+      allow get: if isValidId(deviceId) && isAdmin();
+      allow list: if isAdmin() && resource.data.timezone == 'Asia/Kolkata';
+      allow create: if isValidId(deviceId) &&
+        isAdmin() &&
+        isValidDeviceConfig(incoming(), deviceId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId) &&
+        isAdmin() &&
+        isValidDeviceConfig(incoming(), deviceId) &&
+        incoming().deviceId == existing().deviceId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'irActivePolarity', 'accessWindowMinutes',
+          'buzzerEnabled', 'ledEnabled', 'updatedAt', 'updatedByUid'
+        ]);
+      allow delete: if isValidId(deviceId) && isAdmin();
+    }
+
+    // Collection 2: schedules (Versioned reminders + ACK state)
+    match /schedules/{deviceId} {
+      allow get: if isValidId(deviceId) && isAdmin();
+      allow list: if isAdmin() && resource.data.deviceId is string;
+      allow create: if isValidId(deviceId) &&
+        isAdmin() &&
+        isValidReminderSchedule(incoming(), deviceId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId) &&
+        isAdmin() &&
+        isValidReminderSchedule(incoming(), deviceId) &&
+        incoming().deviceId == existing().deviceId &&
+        incoming().updatedAt == request.time && (
+          // Action: Admin updates schedule timings (forces SYNC_PENDING)
+          (
+            incoming().scheduleVersion == existing().scheduleVersion + 1 &&
+            incoming().syncStatus == 'SYNC_PENDING' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'morningHour', 'morningMinute', 'morningEnabled',
+              'afternoonHour', 'afternoonMinute', 'afternoonEnabled',
+              'nightHour', 'nightMinute', 'nightEnabled',
+              'reminderEnabled', 'accessWindowMinutes',
+              'scheduleVersion', 'syncStatus', 'updatedAt', 'updatedByUid'
+            ])
+          ) ||
+          // Action: Admin records verified device acknowledgement received from backend
+          (
+            incoming().acknowledgedVersion >= existing().acknowledgedVersion &&
+            incoming().acknowledgedVersion <= existing().scheduleVersion &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'acknowledgedVersion', 'syncStatus', 'lastAcknowledgedAt', 'updatedAt', 'updatedByUid'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Collection 3: telemetry (Confirmed ESP32 hardware telemetry & heartbeat)
+    match /telemetry/{deviceId} {
+      allow get: if isValidId(deviceId) && isAdmin();
+      allow list: if isAdmin() && resource.data.deviceId is string;
+      allow create: if isValidId(deviceId) &&
+        isAdmin() &&
+        isValidDeviceTelemetry(incoming(), deviceId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId) &&
+        isAdmin() &&
+        isValidDeviceTelemetry(incoming(), deviceId) &&
+        incoming().deviceId == existing().deviceId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'online', 'rtcDate', 'rtcTime', 'wifiStatus', 'wifiRssi',
+          'rfidStatus', 'lastScannedUid', 'lastScanResult', 'lastScanTime',
+          'servoCommandStatus', 'servoAngle', 'boxStatus',
+          'lastOpenTime', 'lastCloseTime', 'openMethod',
+          'irValue', 'irState', 'buzzerStatus', 'lastBuzzerOn', 'lastBuzzerOff',
+          'ledStatus', 'lastLedOn', 'lastLedOff', 'lastPushButtonEvent',
+          'lastSeen', 'lastScheduleSyncVersion', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Collection 4: rfid_cards (Strictly admin-only — NEVER exposed publicly)
+    match /rfid_cards/{cardId} {
+      allow get: if isValidId(cardId) && isAdmin();
+      allow list: if isAdmin() && resource.data.deviceId is string;
+      allow create: if isValidId(cardId) &&
+        isAdmin() &&
+        isValidRfidCard(incoming(), cardId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(cardId) &&
+        isAdmin() &&
+        isValidRfidCard(incoming(), cardId) &&
+        incoming().cardId == existing().cardId &&
+        incoming().deviceId == existing().deviceId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'uid', 'label', 'slot', 'enabled',
+          'lastScannedTime', 'lastScanResult', 'updatedAt', 'updatedByUid'
+        ]);
+      allow delete: if isValidId(cardId) && isAdmin();
+    }
+
+    // Collection 5: events (Immutable top-level audit history collection)
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin() && resource.data.deviceId is string;
+      allow create: if isValidId(eventId) &&
+        isAdmin() &&
+        isValidDeviceEvent(incoming(), eventId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+  }
+}
